@@ -1,0 +1,4 @@
+FROM oraclelinux:7-slim
+RUN yum -y install httpd
+RUN echo "Laboratorio do Logan - Apache Online" > /var/www/html/index.html
+CMD ["/usr/sbin/httpd", "-D", "FOREGROUND"]

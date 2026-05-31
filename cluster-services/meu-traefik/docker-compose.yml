@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  traefik:
+    image: traefik:v2.11
+    command:
+      - "--api.insecure=true"
+      - "--api.dashboard=true"
+      - "--providers.docker.swarmMode=true"
+      - "--providers.docker.exposedByDefault=false"
+      - "--entrypoints.web.address=:81"
+    ports:
+      - "81:80"
+      - "9000:8080"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    networks:
+      - traefik-net
+    deploy:
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.traefik-dash.rule=Host(`traefik.ellen.com`)"
+        - "traefik.http.routers.traefik-dash.entrypoints=web"
+        - "traefik.http.routers.traefik-dash.service=api@internal"
+        - "traefik.http.routers.traefik-dash.priority=1000"
+        - "traefik.http.routers.traefik-api.service=api@internal" 
+          
+      placement:
+        constraints: [node.role == manager]
+
+  zabbix:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-latest
+    environment:
+      - DB_SERVER_HOST=10.xx
+      - POSTGRES_USER=zabbix
+      - POSTGRES_PASSWORD=zabbix
+      - POSTGRES_DB=zabbix
+      - ZBX_SERVER_HOST=10.xx
+      - ZBX_SERVER_NAME=zabbix.ellen.com
+      - PHP_TZ=America/Sao_Paulo
+      - ZBX_GUI_ACCESS_IP_RANGE=0.0.0.0/0  
+    networks:
+      - traefik-net
+    deploy:
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.zabbix.rule=Host(`zabbix.ellen.com`)"
+        - "traefik.http.services.zabbix.loadbalancer.server.port=8080"
+
+  glpi:
+    image: diouxx/glpi:latest
+    environment:
+       - TIMEZONE=America/Sao_Paulo
+    networks:
+      - traefik-net
+    deploy:
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.glpi.rule=Host(`glpi.ellen.com`)"
+        - "traefik.http.routers.glpi-http.entrypoints=web"
+        - "traefik.http.services.glpi.loadbalancer.server.port=80"  
+
+networks:
+  traefik-net:
+    driver: overlay
+    attachable: true

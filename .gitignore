@@ -1,0 +1,12 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+
+# Ansible & Geral
+*.retry
+*.log
+.env
+*.key
+*.pem

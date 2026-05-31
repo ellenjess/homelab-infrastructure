@@ -1,0 +1,52 @@
+version: '3.3'
+services:
+  app:
+    image: swarmpit/swarmpit:latest
+    environment:
+      - DOCKER_API_VERSION=1.40
+    networks:
+      - net
+    ports:
+      - "9090:8080"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+      placement:
+        constraints:
+          - node.role == manager
+
+  agent:
+    image: swarmpit/agent:latest
+    environment:
+      - DOCKER_API_VERSION=1.40
+      - EVENT_ENDPOINT=http://app:8080/events
+      - HEALTH_CHECK_ENDPOINT=http://app:8080/health
+    networks:
+      - net
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    deploy:
+      mode: global
+
+  db:
+    image: couchdb:2.3.0
+    networks:
+      - net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  influxdb:
+    image: influxdb:1.7
+    networks:
+      - net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+networks:
+  net:
+    driver: overlay

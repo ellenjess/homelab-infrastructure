@@ -1,0 +1,39 @@
+- name: Gerenciar DNS
+  hosts: all
+  vars:
+    old_dns_pattern: "^nameserver 10.xx\\..*$" //Foi utilizado faixa de IP interno. Por isso aqui mostrarei como xx 
+
+  tasks:
+    - name: Ler conteúdo do resolv.conf de forma nativa
+      slurp:
+        src: /etc/resolv.conf
+      register: r_conf
+
+    - name: Analisar se existe DNS fora da faixa 10.xx
+      set_fact:
+        dns_who: "{{ (r_conf.content | b64decode).split('\n') | select('match', '^nameserver') | reject('search', '10.xx.') | list }}"
+
+    - name: Mostrar DNSs que serão substituídos
+      debug:
+        msg: "DNSs encontrados fora do padrão: {{ dns_who }}"
+      when: dns_who | length > 0
+
+    - name: Alterar DNS via NetworkManager
+      community.general.nmcli:
+        conn_name: "{{ item }}"
+        dns4:
+          - 8.8.8.8
+          - 8.8.4.4
+        dns4_ignore_auto: yes
+        state: present
+      loop: "{{ ansible_interfaces }}"
+      when: 
+        - item != "lo"
+        - vars['ansible_' + item | replace('-', '_')]['ipv4'] is defined
+        - "'10.xx.' in vars['ansible_' + item | replace('-', '_')]['ipv4']['address']"
+        - dns_who | length > 0
+
+    - name: Aplicar configurações reiniciando o serviço
+      service:
+        name: NetworkManager
+        state: restarted
